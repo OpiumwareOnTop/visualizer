@@ -342,7 +342,7 @@ function Layout.create()
 		["Your HWID"] = "fingerprint",
 	}
 	local defaults = {
-		accent = "4fc3f7",
+		accent = "e0523f",
 		autoFit = true,
 		base = "Christmas",
 		bgIntensity = 1.13,
@@ -3528,7 +3528,7 @@ function Configuration.defaults(versions)
 		fakepos = {on = false, mode = "Orbit", rate = 6, amp = 3, face = true},
 		xray = {on = false, strength = 0.7},
 		farm = {method = "Under Map", speed = 21, fastSpeed = 24, tpSpeed = 25, tpDelay = 3,
-			rejoin = true, zShoot = true, zKill = true, zFling = true, snow = false, snowOnly = false},
+			rejoin = true, zShoot = true, zKill = true, zFling = true, snow = false, snowOnly = false, ginger = false, gingerOnly = false},
 		trade = {value = false},
 		ui = {theme = "iOS", font = "Gotham", transparency = 0, stretch = 0, size = 1, lang = "en"},
 		uis = {style = "Neon"},
@@ -3659,7 +3659,15 @@ function Configuration.load(environment, httpService, versions)
 			end)
 		end
 
-		if saved then settings = Configuration.merge(settings, saved) end
+		-- Fresh start on every execute: no feature is restored from the last session.
+		-- Only look-and-feel (theme, font, size, language, menu key) is kept.
+		if saved then
+			for _, group in {"ui", "uis"} do
+				if type(saved[group]) == "table" and type(settings[group]) == "table" then
+					Configuration._overlay(settings[group], saved[group])
+				end
+			end
+		end
 		Configuration.migrate(settings)
 	end)
 
@@ -9356,9 +9364,9 @@ local NOVA_BASES = {
 		Elevated = "202a25", Line = "1c241f", Text = "e9f0ec", Muted = "8a9a92", Faint = "56645d"}},
 	{"Halloween", {Background = "0d0b0a", Sidebar = "100e0c", Surface = "161311", Surface2 = "1e1a17",
 		Elevated = "27221e", Line = "241f1b", Text = "f5eee6", Muted = "a39a90", Faint = "675e55"}},
-	{"Christmas", {Background = "1a2a4a", Sidebar = "16243f", Surface = "203459", Surface2 = "28416d",
-		Elevated = "304c7c", Line = "3a5788", Text = "f2f8ff", Muted = "7a8fa6", Faint = "56698a",
-		Glass = "e8f4ff", ToggleOn = "29b6f6"}},
+	{"Christmas", {Background = "2a170d", Sidebar = "23130a", Surface = "3a2213", Surface2 = "492c19",
+		Elevated = "5a3820", Line = "70492b", Text = "fff3e0", Muted = "d4b58c", Faint = "9b7a55",
+		Glass = "ffe9c8", ToggleOn = "d9483a"}},
 }
 
 function NovaTheme.create(environment, utility, refresh)
@@ -10271,7 +10279,7 @@ function NovaTexture.specifications(environment)
 				return 255, 255, 255, 255 * math.max(fill, rim)
 			end
 		end},
-		xmas_hat = {w = 96, h = 96, px = function()
+		gb1_hat = {w = 96, h = 96, px = function()
 			local function cover(d) return math.clamp(0.5 - d, 0, 1) end
 			local function edge(px, py, ax, ay, bx, by)
 				local ex, ey = bx - ax, by - ay
@@ -10292,10 +10300,10 @@ function NovaTexture.specifications(environment)
 					r, g, b = 255 * shade, 255 * shade, 255 * shade
 				elseif band > 0.4 then
 					local shade = 0.9 + 0.1 * math.sin((px * 0.9) + py * 0.4)
-					r, g, b = 232 * shade, 244 * shade, 255 * shade
+					r, g, b = 255 * shade, 244 * shade, 226 * shade
 				else
 					local shade = 1 - 0.32 * math.clamp((px - 8) / 76, 0, 1) - 0.1 * math.clamp((66 - py) / 52, 0, 1)
-					r, g, b = 41 * shade + 20, 182 * shade, 246 * shade
+					r, g, b = 214 * shade + 10, 52 * shade, 56 * shade
 				end
 				return r, g, b, 255 * alpha
 			end
@@ -10493,11 +10501,11 @@ function NovaTexture.propSpecs(environment)
 		return mr + (lr - mr) * k, mg + (lg - mg) * k, mb + (lb - mb) * k
 	end
 
-	local function iceP() return 30, 86, 200, 104, 184, 248, 214, 240, 255 end
-	local function royalP() return 22, 62, 168, 58, 128, 228, 126, 196, 250 end
-	local function silverP() return 118, 132, 160, 204, 214, 230, 255, 255, 255 end
-	local function snowP() return 146, 192, 234, 218, 238, 252, 255, 255, 255 end
-	local function cyanP() return 60, 150, 220, 140, 220, 252, 240, 252, 255 end
+	local function iceP() return 122, 16, 26, 208, 48, 52, 255, 138, 120 end -- candy red
+	local function royalP() return 16, 70, 40, 44, 130, 72, 120, 200, 140 end -- pine green
+	local function silverP() return 176, 128, 84, 244, 220, 180, 255, 252, 240 end -- icing cream
+	local function snowP() return 214, 176, 132, 253, 240, 222, 255, 253, 248 end -- royal icing
+	local function cyanP() return 176, 110, 24, 242, 190, 80, 255, 244, 190 end -- gold
 
 	local function shade(d, gx, gy, w)
 		local t = clamp01(-d / w)
@@ -10824,7 +10832,7 @@ function NovaTexture.propSpecs(environment)
 		local glow = math.exp(-(rr * 3.1) ^ 2) * 0.6 + math.exp(-(rr * 1.5) ^ 2) * 0.16
 		local core = math.exp(-(rr * 4.2) ^ 2)
 		local k = clamp01(core + inside * 0.35)
-		local r, g, b = 150 + (255 - 150) * k, 224 + (255 - 224) * k, 255
+		local r, g, b = 255, 196 + (255 - 196) * k, 110 + (255 - 110) * k
 		local a = math.max(inside * 0.96, glow)
 		return r, g, b, a
 	end
@@ -10842,7 +10850,7 @@ function NovaTexture.propSpecs(environment)
 		local c = cover(d)
 		local glow = math.exp(-clamp01(d / 9) * 3.2) * 0.26 * clamp01(1.4 - rad / 26)
 		local k = clamp01(1 - rad / 24)
-		local r, g, b = 255 - 85 * (1 - k) * 0.6, 255 - 25 * (1 - k) * 0.6, 255
+		local r, g, b = 255, 255 - 28 * (1 - k) * 0.6, 255 - 80 * (1 - k) * 0.6
 		return r, g, b, math.max(c, glow)
 	end
 
@@ -10892,6 +10900,69 @@ function NovaTexture.propSpecs(environment)
 		return r, g, b, math.max(c * 0.94, glow)
 	end
 
+	-- ===================== GINGERBREAD MAN (40 x 60) =====================
+	local function gingerSd(px, py)
+		local d = math.sqrt((px - 20) ^ 2 + (py - 13) ^ 2) - 8.5
+		d = math.min(d, rbox(px, py, 20, 33, 8.5, 11.5, 5))
+		d = math.min(d, segment(px, py, 15, 26, 5, 21) - 3.6)
+		d = math.min(d, segment(px, py, 25, 26, 35, 21) - 3.6)
+		d = math.min(d, segment(px, py, 16, 40, 10, 55) - 4.2)
+		d = math.min(d, segment(px, py, 24, 40, 30, 55) - 4.2)
+		return d
+	end
+
+	local function drop(px, py, cx, cy, rad, pal)
+		local diff, spec, nz = sphere(px, py, cx, cy, rad)
+		local a = cover(math.sqrt((px - cx) ^ 2 + (py - cy) ^ 2) - rad)
+		if a <= 0 then return 255, 255, 255, 0 end
+		local r, g, b = ramp(0.1 + diff * 1.0, pal())
+		r, g, b = r + (255 - r) * spec * 0.8, g + (255 - g) * spec * 0.8, b + (255 - b) * spec * 0.8
+		return r, g, b, a
+	end
+
+	local function pixGinger(px, py)
+		local d = gingerSd(px, py)
+		local c = cover(d)
+		local glow = math.exp(-math.max(d, 0) * 0.3) * 0.16
+		if d > 1 then return 255, 190, 100, glow * clamp01(1.2 - d / 10) end
+		local diff, spec = lit(gingerSd, px, py, 6)
+		local r, g, b = ramp(0.12 + diff * 0.95, 104, 52, 22, 178, 102, 50, 236, 170, 106)
+		local ring = clamp01(1 - math.abs(-d - 1.9) / 0.65) -- royal-icing outline
+		r, g, b = r + (255 - r) * ring, g + (250 - g) * ring, b + (238 - b) * ring
+		local eyes = math.max(cover(math.sqrt((px - 17.2) ^ 2 + (py - 11.4) ^ 2) - 1.15),
+			cover(math.sqrt((px - 22.8) ^ 2 + (py - 11.4) ^ 2) - 1.15))
+		local smile = 0
+		if py > 14.2 and math.abs(px - 20) < 4.2 then
+			smile = cover(math.abs(math.sqrt((px - 20) ^ 2 + (py - 12.5) ^ 2) - 4.6) - 0.6)
+		end
+		local mark = math.max(eyes, smile)
+		r, g, b = r + (255 - r) * mark, g + (250 - g) * mark, b + (238 - b) * mark
+		for index, cy in environment.ipairs({27, 33, 39}) do
+			local dr, dg, db, da = drop(px, py, 20, cy, 1.9, index == 2 and royalP or iceP)
+			if da > 0 then r, g, b = r + (dr - r) * da, g + (dg - g) * da, b + (db - b) * da end
+		end
+		r, g, b = r + (255 - r) * spec * 0.12, g + (255 - g) * spec * 0.12, b + (255 - b) * spec * 0.12
+		return r, g, b, math.max(c * 0.97, glow)
+	end
+
+	-- repeating cookie wallpaper: tiny gingerbread men + gumdrops (drawn faint behind the window)
+	local function pixGingerTile(px, py)
+		local r, g, b, a = 255, 255, 255, 0
+		local function add(nr, ng, nb, na)
+			if na > 0 then r, g, b, a = over(r, g, b, a, nr, ng, nb, na) end
+		end
+		for _, man in environment.ipairs({{8, 10, 0.5}, {56, 54, 0.5}}) do
+			local lx, ly = (px - man[1]) / man[3], (py - man[2]) / man[3]
+			if lx >= -2 and lx < 42 and ly >= -2 and ly < 62 then add(pixGinger(lx, ly)) end
+		end
+		add(drop(px, py, 70, 20, 3.4, iceP))
+		add(drop(px, py, 22, 62, 3.4, royalP))
+		add(drop(px, py, 86, 42, 2.8, cyanP))
+		add(drop(px, py, 44, 30, 2.2, silverP))
+		add(drop(px, py, 38, 84, 2.6, iceP))
+		return r, g, b, a
+	end
+
 	-- ===================== FROST GLOW 9-SLICE (96 x 96) =====================
 	local frostShape = {x = 48, y = 48, width = 16, height = 16, radius = 10}
 
@@ -10904,18 +10975,19 @@ function NovaTexture.propSpecs(environment)
 	end
 
 	return {
-		xp1_bow = {w = 160, h = 120, px = function() return supersample(pixBow) end},
-		xp1_ball1 = {w = 56, h = 72, px = function() return supersample(makeBall(1)) end},
-		xp1_ball2 = {w = 56, h = 72, px = function() return supersample(makeBall(2)) end},
-		xp1_ball3 = {w = 56, h = 72, px = function() return supersample(makeBall(3)) end},
-		xp1_gift1 = {w = 64, h = 66, px = function() return supersample(makeGift(1)) end},
-		xp1_gift2 = {w = 64, h = 66, px = function() return supersample(makeGift(2)) end},
-		xp1_gift3 = {w = 64, h = 66, px = function() return supersample(makeGift(3)) end},
-		xp1_snow = {w = 128, h = 26, tile = true, px = function() return supersample(pixSnow) end},
-		xp1_star = {w = 48, h = 48, px = function() return supersample(pixStar) end},
-		xp1_flake = {w = 48, h = 48, px = function() return supersample(pixFlake) end},
-		xp1_crystal = {w = 40, h = 60, px = function() return supersample(pixCrystal) end},
-		xp1_frost9 = {w = 96, h = 96, slice = environment.Rect.new(40, 40, 56, 56), px = frostPixel},
+		gb1_bow = {w = 160, h = 120, px = function() return supersample(pixBow) end},
+		gb1_ball1 = {w = 56, h = 72, px = function() return supersample(makeBall(1)) end},
+		gb1_ball2 = {w = 56, h = 72, px = function() return supersample(makeBall(2)) end},
+		gb1_ball3 = {w = 56, h = 72, px = function() return supersample(makeBall(3)) end},
+		gb1_gift1 = {w = 64, h = 66, px = function() return supersample(makeGift(1)) end},
+		gb1_gift2 = {w = 64, h = 66, px = function() return supersample(makeGift(2)) end},
+		gb1_gift3 = {w = 64, h = 66, px = function() return supersample(makeGift(3)) end},
+		gb1_snow = {w = 128, h = 26, tile = true, px = function() return supersample(pixSnow) end},
+		gb1_star = {w = 48, h = 48, px = function() return supersample(pixStar) end},
+		gb1_flake = {w = 48, h = 48, px = function() return supersample(pixFlake) end},
+		gb1_crystal = {w = 40, h = 60, px = function() return supersample(pixGinger) end},
+		gb1_pattern = {w = 96, h = 96, tile = true, px = function() return supersample(pixGingerTile) end},
+		gb1_frost9 = {w = 96, h = 96, slice = environment.Rect.new(40, 40, 56, 56), px = frostPixel},
 	}
 end
 
@@ -11358,6 +11430,15 @@ function NovaWindow.initialize(environment, nova, options)
 	window.State = state
 	window.StateDefaults = environment.type(options.StateDefaults) == "table" and options.StateDefaults or nil
 	NovaWindow._mergeDefaults(environment, nova.Services.HttpService, state, options.StateDefaults)
+	if state.get("gbSkin", 0) < 1 then -- gingerbread skin becomes the look once; changes you make afterwards stick
+		state.set("base", "Christmas")
+		state.set("bgStyle", "Halloween")
+		state.set("accent", "e0523f")
+		state.set("hwOn", true)
+		state.set("xmasProps", true)
+		state.set("panel", nil)
+		state.set("gbSkin", 1)
+	end
 
 	local savedSize = state.get("size", nil)
 
@@ -11698,8 +11779,8 @@ function NovaWindow.createClass(environment, nova)
 	class.__index = class
 	class.HEADER = 64
 	class.BackgroundStyles = {"Halloween", "Aurora", "Grid", "Dots", "Diagonal", "Crosses", "Scanlines", "Noise", "Plain"}
-	class.HalloweenAccent = "4fc3f7"
-	class.HalloweenEmber = environment.Color3.fromRGB(79, 195, 247)
+	class.HalloweenAccent = "e0523f"
+	class.HalloweenEmber = environment.Color3.fromRGB(255, 160, 80)
 	class.HalloweenArt = {
 		pattern = "rbxthumb://type=Asset&id=103789687660312&w=420&h=420",
 		web = "rbxthumb://type=Asset&id=18223787274&w=420&h=420",
@@ -12041,7 +12122,7 @@ function NovaWindow.createClass(environment, nova)
 		window.LogoButton = logo
 		local hat = utility.new("ImageLabel", {Name = "SantaHat", BackgroundTransparency = 1, BorderSizePixel = 0,
 			Size = environment.UDim2.fromOffset(30, 30), Position = environment.UDim2.fromOffset(-9, -17), Rotation = -14,
-			Image = nova.Tex.get("xmas_hat") or "", ZIndex = 12, Parent = logo})
+			Image = nova.Tex.get("gb1_hat") or "", ZIndex = 12, Parent = logo})
 		local glow = nova.Tex.image(logo, "glow", {Name = "Glow", AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.fromScale(0.5, 0.5),
 			Size = environment.UDim2.fromOffset(96, 96), ImageTransparency = 0.6, ZIndex = 4})
 		if glow and options.Logo then glow.Visible = false end
@@ -13151,7 +13232,7 @@ function NovaWindow.createClass(environment, nova)
 					0.9 + environment.math.sin(elapsed * 0.12) * 0.05)
 			end
 
-			if isHalloween and layers.hwBats and elapsed >= nextBats then
+			if isHalloween and nova.Theme.base ~= "Christmas" and layers.hwBats and elapsed >= nextBats then
 				nextBats = elapsed + 16 + environment.math.random() * 12
 				window:_launchBats(state)
 			end
@@ -13216,8 +13297,8 @@ function NovaWindow.createClass(environment, nova)
 		local glow = nova.Tex.get("glow") or ""
 		local archAsset, bowAsset = nova.Tex.get("xmas_arch") or "", nova.Tex.get("xmas_bow") or ""
 		local bellAsset, scallopAsset = nova.Tex.get("xmas_bell") or "", nova.Tex.get("xmas_scallop") or ""
-		local candyBlue, powderBlue = Color3.fromRGB(79, 195, 247), Color3.fromRGB(168, 216, 234)
-		local coolBlue, frostWhite = Color3.fromRGB(179, 229, 252), Color3.fromRGB(232, 244, 255)
+		local candyBlue, powderBlue = Color3.fromRGB(214, 62, 56), Color3.fromRGB(232, 88, 74) -- candy-cane red
+		local coolBlue, frostWhite = Color3.fromRGB(255, 214, 140), Color3.fromRGB(255, 247, 235) -- warm gold glow / royal icing
 		local function image(properties, parent)
 			properties.BackgroundTransparency = 1
 			properties.BorderSizePixel = 0
@@ -13225,6 +13306,8 @@ function NovaWindow.createClass(environment, nova)
 			return utility.new("ImageLabel", properties)
 		end
 		decor.back = utility.new("Frame", {Name = "HwBack", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0, Visible = false, Parent = window.Backdrop})
+		decor.pattern = image({Name = "GingerPattern", Size = UDim2.fromScale(1, 1), Image = nova.Tex.get("gb1_pattern") or "",
+			ScaleType = environment.Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(96, 96), ImageTransparency = 0.88, ZIndex = 0}, decor.back)
 		decor.scallop = image({Name = "FrostScallop", Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 16),
 			Image = scallopAsset, ImageColor3 = frostWhite, ImageTransparency = 0.4,
 			ScaleType = environment.Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(32, 16)}, decor.back)
@@ -13236,7 +13319,7 @@ function NovaWindow.createClass(environment, nova)
 			Size = UDim2.fromOffset(84, 84), Image = glow, ImageColor3 = coolBlue, ImageTransparency = 0.8}, decor.back)
 		decor.bell = image({Name = "Bell", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(1, -178, 0, 16),
 			Size = UDim2.fromOffset(26, 26), Image = bellAsset, ImageColor3 = coolBlue}, decor.back)
-		local lightColors = {candyBlue, frostWhite, Color3.fromRGB(41, 182, 246), coolBlue}
+		local lightColors = {candyBlue, Color3.fromRGB(255, 208, 110), Color3.fromRGB(76, 170, 96), frostWhite}
 		decor.lights = {}
 		for index = 1, 16 do
 			decor.lights[index] = image({Name = "Light", AnchorPoint = Vector2.new(0.5, 0.5),
@@ -13272,14 +13355,14 @@ function NovaWindow.createClass(environment, nova)
 			Image = nova.Tex.get("xmas_drift") or "", ImageColor3 = frostWhite, ImageTransparency = 0.12,
 			ScaleType = environment.Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(64, 20), ZIndex = 36}, decor.overlay)
 		local giftAsset = nova.Tex.get("xmas_gift") or ""
-		for index, gift in environment.ipairs({{34, 30, candyBlue}, {64, 26, powderBlue}, {90, 22, coolBlue}}) do
+		for index, gift in environment.ipairs({{34, 30, candyBlue}, {64, 26, Color3.fromRGB(76, 170, 96)}, {90, 22, Color3.fromRGB(255, 208, 110)}}) do
 			image({Name = "Gift" .. index, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -gift[1], 1, -8),
 				Size = UDim2.fromOffset(gift[2], gift[2]), Image = giftAsset, ImageColor3 = gift[3], ZIndex = 37}, decor.overlay)
 		end
 		image({Name = "Tree", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -118, 1, -8), Size = UDim2.fromOffset(36, 48),
-			Image = nova.Tex.get("xmas_tree") or "", ImageColor3 = candyBlue, ZIndex = 37}, decor.overlay)
+			Image = nova.Tex.get("xmas_tree") or "", ImageColor3 = Color3.fromRGB(76, 160, 92), ZIndex = 37}, decor.overlay)
 		image({Name = "CornerHat", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, -8), Size = UDim2.fromOffset(40, 40), Rotation = 22,
-			Image = nova.Tex.get("xmas_hat") or "", ZIndex = 37}, decor.overlay)
+			Image = nova.Tex.get("gb1_hat") or "", ZIndex = 37}, decor.overlay)
 		window.HwDecor = decor
 		local started = false
 		decor.start = function()
@@ -13330,14 +13413,14 @@ function NovaWindow.createClass(environment, nova)
 		end
 
 		local props = {items = {}}
-		props.glow = nova.Tex.image(window.Root, "xp1_frost9", {Name = "FrostGlow", Position = UDim2.fromOffset(-10, -10),
-			Size = UDim2.new(1, 20, 1, 20), SliceScale = 0.3125, ImageColor3 = Color3.fromRGB(150, 225, 255), ImageTransparency = 0.5, ZIndex = 0})
+		props.glow = nova.Tex.image(window.Root, "gb1_frost9", {Name = "FrostGlow", Position = UDim2.fromOffset(-10, -10),
+			Size = UDim2.new(1, 20, 1, 20), SliceScale = 0.3125, ImageColor3 = Color3.fromRGB(255, 176, 96), ImageTransparency = 0.5, ZIndex = 0})
 		props.root = utility.new("Frame", {Name = "XmasProps", BackgroundTransparency = 1, Active = false, ClipsDescendants = false,
 			Size = UDim2.fromScale(1, 1), ZIndex = 60, Parent = window.Root})
 
 		local frost = utility.new("Frame", {Name = "FrostEdge", BackgroundTransparency = 1, Active = false, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = props.root})
 		utility.corner(frost, 14)
-		utility.new("UIStroke", {Color = Color3.fromRGB(214, 244, 255), Thickness = 1.4, Transparency = 0.42,
+		utility.new("UIStroke", {Color = Color3.fromRGB(255, 243, 224), Thickness = 1.4, Transparency = 0.42,
 			ApplyStrokeMode = environment.Enum.ApplyStrokeMode.Border, Parent = frost})
 
 		-- garland string (thin silver segments) with beads, sagging between the two bows
@@ -13346,9 +13429,9 @@ function NovaWindow.createClass(environment, nova)
 		props.segments = {}
 		for index = 1, segmentCount do
 			props.segments[index] = utility.new("Frame", {Name = "Cord", AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0,
-				BackgroundColor3 = Color3.fromRGB(205, 224, 245), BackgroundTransparency = 0.12, Active = false, ZIndex = 4, Parent = props.root})
+				BackgroundColor3 = Color3.fromRGB(250, 232, 205), BackgroundTransparency = 0.12, Active = false, ZIndex = 4, Parent = props.root})
 		end
-		local beadKinds = {"xp1_ball3", "xp1_ball2", "xp1_ball1"}
+		local beadKinds = {"gb1_ball3", "gb1_ball2", "gb1_ball1"}
 		for index = 1, beadCount do
 			local t = (index - 0.5) / beadCount
 			image("Bead", props.root, {AnchorPoint = Vector2.new(0.5, 0.2), Position = UDim2.new(t, 0, 0, garlandY(t)),
@@ -13369,7 +13452,7 @@ function NovaWindow.createClass(environment, nova)
 
 		-- hanging ornaments (pendulum around the hook)
 		props.ornaments = {}
-		for index, spec in ipairs({{0.20, "xp1_ball1", 32}, {0.37, "xp1_ball3", 26}, {0.63, "xp1_ball2", 28}, {0.80, "xp1_ball1", 33}}) do
+		for index, spec in ipairs({{0.20, "gb1_ball1", 32}, {0.37, "gb1_ball3", 26}, {0.63, "gb1_ball2", 28}, {0.80, "gb1_ball1", 33}}) do
 			local height = spec[3] * 72 / 56
 			local t = spec[1]
 			local label = image("Ornament", props.root, {AnchorPoint = Vector2.new(0.5, 14 / 72), Position = UDim2.new(t, 0, 0, garlandY(t)),
@@ -13378,26 +13461,26 @@ function NovaWindow.createClass(environment, nova)
 		end
 
 		-- fluffy snow trim sitting on the top border
-		image("SnowTrim", props.root, {Position = UDim2.fromOffset(-4, -20), Size = UDim2.new(1, 8, 0, 26), Image = tex("xp1_snow"),
+		image("SnowTrim", props.root, {Position = UDim2.fromOffset(-4, -20), Size = UDim2.new(1, 8, 0, 26), Image = tex("gb1_snow"),
 			ScaleType = environment.Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(128, 26), ZIndex = 10})
 
 		-- gifts + crystals resting on the snow
-		for _, spec in ipairs({{0.115, 36, "xp1_gift1"}, {0.165, 25, "xp1_gift2"}, {0.885, 34, "xp1_gift3"}, {0.835, 24, "xp1_gift2"}}) do
+		for _, spec in ipairs({{0.115, 36, "gb1_gift1"}, {0.165, 25, "gb1_gift2"}, {0.885, 34, "gb1_gift3"}, {0.835, 24, "gb1_gift2"}}) do
 			image("Gift", props.root, {AnchorPoint = Vector2.new(0.5, 0.92), Position = UDim2.new(spec[1], 0, 0, -5),
 				Size = UDim2.fromOffset(spec[2], spec[2] * 66 / 64), Image = tex(spec[3]), ZIndex = 22})
 		end
 		for _, spec in ipairs({{0.31, 22}, {0.5, 15}, {0.69, 20}}) do
 			image("Crystal", props.root, {AnchorPoint = Vector2.new(0.5, 0.96), Position = UDim2.new(spec[1], 0, 0, -6),
-				Size = UDim2.fromOffset(spec[2], spec[2] * 1.5), Image = tex("xp1_crystal"), ZIndex = 21})
+				Size = UDim2.fromOffset(spec[2], spec[2] * 1.5), Image = tex("gb1_crystal"), ZIndex = 21})
 		end
 
 		-- big 3D bows on both top corners
 		props.bows = {}
 		for index, spec in ipairs({{0, -10, -8}, {1, 10, 8}}) do
 			local glow = nova.Tex.image(props.root, "glow", {Name = "BowGlow", AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(spec[1], spec[2], 0, -20), Size = UDim2.fromOffset(150, 112), ImageColor3 = Color3.fromRGB(150, 225, 255), ImageTransparency = 0.78, ZIndex = 29})
+				Position = UDim2.new(spec[1], spec[2], 0, -20), Size = UDim2.fromOffset(150, 112), ImageColor3 = Color3.fromRGB(255, 176, 96), ImageTransparency = 0.78, ZIndex = 29})
 			local bow = image("Bow", props.root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(spec[1], spec[2], 0, -20),
-				Size = UDim2.fromOffset(100, 75), Rotation = spec[3], Image = tex("xp1_bow"), ZIndex = 30})
+				Size = UDim2.fromOffset(100, 75), Rotation = spec[3], Image = tex("gb1_bow"), ZIndex = 30})
 			table.insert(props.bows, {label = bow, base = spec[3], phase = index * 2.3})
 		end
 
@@ -13407,7 +13490,7 @@ function NovaWindow.createClass(environment, nova)
 			local size = 9 + (index * 5) % 11
 			local t = ((index * 0.137) % 0.86) + 0.07
 			local label = image("Star", props.root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(t, 0, 0, -22 - (index * 13) % 36),
-				Size = UDim2.fromOffset(size, size), Image = tex("xp1_star"), ZIndex = 26})
+				Size = UDim2.fromOffset(size, size), Image = tex("gb1_star"), ZIndex = 26})
 			table.insert(props.stars, {label = label, phase = index * 1.37, speed = 1.4 + (index % 4) * 0.5})
 		end
 		for index = 1, 14 do
@@ -13415,14 +13498,14 @@ function NovaWindow.createClass(environment, nova)
 			local size = 8 + (index * 3) % 8
 			local label = image("EdgeSpark", props.root, {AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(left and 0 or 1, (left and -1 or 1) * (3 + (index * 5) % 9), ((index * 0.173) % 0.8) + 0.12, 0),
-				Size = UDim2.fromOffset(size, size), Image = tex("xp1_star"), ZIndex = 26})
+				Size = UDim2.fromOffset(size, size), Image = tex("gb1_star"), ZIndex = 26})
 			table.insert(props.stars, {label = label, phase = index * 2.11, speed = 1.1 + (index % 3) * 0.6})
 		end
 		props.flakes = {}
 		for index = 1, 11 do
 			local size = 10 + (index * 7) % 9
 			local label = image("Flake", props.root, {AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size),
-				Image = tex("xp1_flake"), ZIndex = 27})
+				Image = tex("gb1_flake"), ZIndex = 27})
 			table.insert(props.flakes, {label = label, x = ((index * 0.211) % 0.9) + 0.05, phase = index * 1.7, speed = 6 + (index * 5) % 9,
 				y = -((index * 17) % 56), spin = ((index % 2 == 0) and 1 or -1) * (12 + index * 3)})
 		end
@@ -14218,7 +14301,7 @@ function NovaWindow.createClass(environment, nova)
 		local logo = utility.new("Frame", {Name = "Logo", Size = environment.UDim2.fromOffset(30, 30), BackgroundTransparency = 1, LayoutOrder = 1, ZIndex = 28, Parent = row})
 		local hat = utility.new("ImageLabel", {Name = "SantaHat", BackgroundTransparency = 1, BorderSizePixel = 0,
 			Size = environment.UDim2.fromOffset(26, 26), Position = environment.UDim2.fromOffset(-8, -14), Rotation = -14,
-			Image = nova.Tex.get("xmas_hat") or "", ZIndex = 40, Parent = logo})
+			Image = nova.Tex.get("gb1_hat") or "", ZIndex = 40, Parent = logo})
 		if options.Logo then
 			utility.new("ImageLabel", {
 				Name = "Mark", BackgroundTransparency = 1, AnchorPoint = environment.Vector2.new(0.5, 0.5), Position = environment.UDim2.fromScale(0.5, 0.5),
@@ -14899,7 +14982,7 @@ function NovaWindow.createClass(environment, nova)
 		local logo = utility.new("Frame", {Name = "Logo", Size = environment.UDim2.fromOffset(22, 22), BackgroundTransparency = 1, LayoutOrder = 1, ZIndex = 7, Parent = row})
 		local hat = utility.new("ImageLabel", {Name = "SantaHat", BackgroundTransparency = 1, BorderSizePixel = 0,
 			Size = environment.UDim2.fromOffset(20, 20), Position = environment.UDim2.fromOffset(-6, -11), Rotation = -14,
-			Image = nova.Tex.get("xmas_hat") or "", ZIndex = 12, Parent = logo})
+			Image = nova.Tex.get("gb1_hat") or "", ZIndex = 12, Parent = logo})
 		if window.LogoAsset then
 			utility.new("ImageLabel", {Name = "Mark", BackgroundTransparency = 1, AnchorPoint = environment.Vector2.new(0.5, 0.5),
 				Position = environment.UDim2.fromScale(0.5, 0.5), Size = environment.UDim2.fromOffset(26, 26), Image = window.LogoAsset,
@@ -23194,13 +23277,12 @@ function FarmState.create(context)
 	local state = {enabled = false, round = false, active = false, session = 0, total = 0, rate = 0,
 		respawnOnFull = false, antiFling = false, avoidMurder = false, autoFling = false, killAura = true,
 		pickGun = true, shootOnFull = true, collected = {}, full = {}, skipped = {}, containers = {}, containersAt = 0,
-		bagItems = {}, bagAt = 0, coinsStarted = 0, knownRound = false, forcedFull = false, snowSession = 0, snowPresent = false}
+		bagItems = {}, bagAt = 0, coinsStarted = 0, knownRound = false, forcedFull = false, snowSession = 0, snowPresent = false, gingerSession = 0, gingerPresent = false}
 	local environment = context.environment
 	pcall(function()
 		if not environment.isfile or not environment.readfile or not environment.isfile("PulseFarmMM2_config.json") then return end
 		local saved = context.http:JSONDecode(environment.readfile("PulseFarmMM2_config.json"))
 		if type(saved) ~= "table" then return end
-		for _, key in FARM_OPTIONS do if type(saved[key]) == "boolean" then state[key] = saved[key] end end
 		if type(saved.totalCoins) == "number" then state.total = saved.totalCoins end
 	end)
 	return state
@@ -23242,6 +23324,28 @@ function FarmState.isSnowCoin(coin)
 		or FarmState.isSnowKind(coin.Name)
 end
 
+-- Christmas event: gingerbread pickups. Matched loosely on CoinID / CoinType / part name,
+-- so it still works if the event token is called "Gingerbread", "GingerbreadMan", "Cookie", etc.
+FarmState.GINGER_PATTERNS = {"ginger", "cookie", "biscuit"}
+
+function FarmState.isGingerKind(kind)
+	if type(kind) ~= "string" then return false end
+	kind = kind:lower()
+	for _, pattern in FarmState.GINGER_PATTERNS do if kind:find(pattern, 1, true) then return true end end
+	return false
+end
+
+function FarmState.isGingerCoin(coin)
+	if not coin then return false end
+	return FarmState.isGingerKind(coin:GetAttribute("CoinID")) or FarmState.isGingerKind(coin:GetAttribute("CoinType"))
+		or FarmState.isGingerKind(coin.Name)
+end
+
+-- True when the coin is an event coin the user has switched on (snow and/or gingerbread).
+function FarmState.isWantedEventCoin(farm, coin)
+	return (farm.snow == true and FarmState.isSnowCoin(coin)) or (farm.ginger == true and FarmState.isGingerCoin(coin))
+end
+
 function FarmState.coinCollected(state, now, kind, count, maximum)
 	if state.coinsStarted == 0 then state.coinsStarted = now end
 	if type(kind) == "string" and type(count) == "number" and type(maximum) == "number" then state.full[kind] = count >= maximum end
@@ -23255,6 +23359,7 @@ function FarmState.coinCollected(state, now, kind, count, maximum)
 	end
 	if added > 0 then state.session, state.total, state.dirty = state.session + added, state.total + added, true end
 	if added > 0 and FarmState.isSnowKind(name) then state.snowSession = state.snowSession + added end
+	if added > 0 and FarmState.isGingerKind(name) then state.gingerSession = state.gingerSession + added end
 	return added
 end
 
@@ -23293,8 +23398,11 @@ function FarmState.validCoin(context, state, coin)
 	local id = coin:GetAttribute("CoinID")
 	if id ~= nil and state.full[id] then return false end
 	local farm = context.configuration.farm
-	if farm.snow == true and state.snowPresent and not FarmState.isSnowCoin(coin) then return false end
-	if farm.snow == true and farm.snowOnly == true and not FarmState.isSnowCoin(coin) then return false end
+	local wanted = FarmState.isWantedEventCoin(farm, coin)
+	local eventPresent = (farm.snow == true and state.snowPresent) or (farm.ginger == true and state.gingerPresent)
+	if eventPresent and not wanted then return false end
+	local only = (farm.snow == true and farm.snowOnly == true) or (farm.ginger == true and farm.gingerOnly == true)
+	if only and not wanted then return false end
 	return true
 end
 
@@ -23314,17 +23422,21 @@ function FarmState.containers(context, state, now)
 		end
 	end
 	state.containers = containers
-	local snowFound = false
-	if context.configuration.farm.snow == true then
+	local snowFound, gingerFound = false, false
+	local farm = context.configuration.farm
+	if farm.snow == true or farm.ginger == true then
 		for _, container in containers do
 			for _, coin in container:GetChildren() do
 				if coin:IsA("BasePart") and not coin:GetAttribute("Collected") and not state.skipped[coin]
-					and not (state.full[coin:GetAttribute("CoinID")]) and FarmState.isSnowCoin(coin) then snowFound = true; break end
+					and not (state.full[coin:GetAttribute("CoinID")]) then
+					if farm.snow == true and not snowFound and FarmState.isSnowCoin(coin) then snowFound = true end
+					if farm.ginger == true and not gingerFound and FarmState.isGingerCoin(coin) then gingerFound = true end
+				end
+				if (snowFound or farm.snow ~= true) and (gingerFound or farm.ginger ~= true) then break end
 			end
-			if snowFound then break end
 		end
 	end
-	state.snowPresent = snowFound
+	state.snowPresent, state.gingerPresent = snowFound, gingerFound
 	return containers
 end
 
@@ -24476,6 +24588,7 @@ function FarmRuntime.install(context)
 	end
 	api.getSession = function() return state.session end
 	api.getSnow = function() return state.snowSession end
+	api.getGinger = function() return state.gingerSession end
 	api.getTotal = function() return state.total end
 	api.getRate = function() return state.rate end
 	api.getStatus = function()
@@ -24599,7 +24712,7 @@ function FarmRuntime.Webhook.load(context)
 		if type(data) ~= "table" then return end
 
 		if type(data.url) == "string" then settings.url = data.url end
-		settings.on = data.on == true
+		settings.on = false
 		settings.every = math.clamp(tonumber(data.every) or 10, 1, 60)
 		settings.kick = data.kick ~= false
 	end)
@@ -24810,7 +24923,7 @@ function FarmRuntime.controls(context, api)
 	local grid = section:Grid({Columns = 2, Height = 66, MinWidth = 150})
 	local cards = {}
 	for _, options in {{"Session", "Accent", "timer"}, {"Coins / day", "Warning", "coins"},
-		{"Total", "Info", "wallet"}, {"Status", "Success", "activity"}, {"Snowcoins", "Info", "snowflake"}} do
+		{"Total", "Info", "wallet"}, {"Status", "Success", "activity"}, {"Snowcoins", "Info", "snowflake"}, {"Gingerbread", "Warning", "cookie"}} do
 		pcall(function() cards[options[1]] = grid:Card({Name = options[1], Value = "-", Tone = options[2], Icon = options[3]}) end)
 	end
 	section:Header("Farm")
@@ -24825,6 +24938,8 @@ function FarmRuntime.controls(context, api)
 	section:Toggle({Text = "Auto Farm", Default = false, Callback = api.setEnabled})
 	section:Toggle({Text = "Snowcoin Farm (Christmas event)", Default = settings.snow == true, Callback = function(value) settings.snow = not not value end})
 	section:Toggle({Text = "Snowcoins only (skip normal coins)", Default = settings.snowOnly == true, Callback = function(value) settings.snowOnly = not not value end})
+	section:Toggle({Text = "Gingerbread Farm (Christmas event)", Default = settings.ginger == true, Callback = function(value) settings.ginger = not not value end})
+	section:Toggle({Text = "Gingerbread only (skip normal coins)", Default = settings.gingerOnly == true, Callback = function(value) settings.gingerOnly = not not value end})
 	section:Toggle({Text = "Auto Rejoin on Kick", Default = settings.rejoin ~= false, Callback = function(value) settings.rejoin = not not value end})
 	for _, option in {{"Pick Up Gun", "PickGun", true}, {"Shoot Murderer on full bag", "ShootFull", true},
 		{"Auto-Respawn on full bag", "Respawn", false}, {"Avoid Murderer", "Avoid", false},
@@ -24847,7 +24962,7 @@ function FarmRuntime.controls(context, api)
 			environment.task.wait(0.4)
 			pcall(function()
 				local values = {Session = format(api.getSession()), ["Coins / day"] = format(api.getRate() * 1440),
-					Total = format(api.getTotal()), Snowcoins = format(api.getSnow()), Status = context.translation.tr(labels[api.getStatus()] or api.getStatus())}
+					Total = format(api.getTotal()), Snowcoins = format(api.getSnow()), Gingerbread = format(api.getGinger()), Status = context.translation.tr(labels[api.getStatus()] or api.getStatus())}
 				for name, card in cards do if card then card:Set(values[name]) end end
 			end)
 		end
