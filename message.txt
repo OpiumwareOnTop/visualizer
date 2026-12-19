@@ -3628,7 +3628,10 @@ function Configuration.load(environment, httpService, versions)
 	end
 
 	pcall(function()
-		local path = "PulseHubMM2_config.json"
+		local key = environment.accountKey()
+		local path = "PulseHubMM2_config_" .. key .. ".json"
+		-- first run on this account: adopt the old shared file once so nobody loses their setup
+		if not environment.isfile(path) and environment.isfile("PulseHubMM2_config.json") then path = "PulseHubMM2_config.json" end
 		local saved
 
 		for attempt = 1, 5 do
@@ -3648,7 +3651,7 @@ function Configuration.load(environment, httpService, versions)
 
 		if not saved then
 			pcall(function()
-				local backup = "PulseHubMM2_config.bak.json"
+				local backup = "PulseHubMM2_config_" .. key .. ".bak.json"
 				if not environment.isfile(backup) then return end
 
 				local contents = environment.readfile(backup)
@@ -3659,15 +3662,8 @@ function Configuration.load(environment, httpService, versions)
 			end)
 		end
 
-		-- Fresh start on every execute: no feature is restored from the last session.
-		-- Only look-and-feel (theme, font, size, language, menu key) is kept.
-		if saved then
-			for _, group in {"ui", "uis"} do
-				if type(saved[group]) == "table" and type(settings[group]) == "table" then
-					Configuration._overlay(settings[group], saved[group])
-				end
-			end
-		end
+		-- Restore what this account had enabled last time.
+		if saved then settings = Configuration.merge(settings, saved) end
 		Configuration.migrate(settings)
 	end)
 
@@ -3731,15 +3727,17 @@ end
 
 function Configuration.loadList(environment, http)
 	local ok, list = pcall(function()
-		if not environment.isfile("PulseHubMM2_configs.json") then return {} end
-		return http:JSONDecode(environment.readfile("PulseHubMM2_configs.json"))
+		local path = "PulseHubMM2_configs_" .. environment.accountKey() .. ".json"
+		if not environment.isfile(path) then path = "PulseHubMM2_configs.json" end
+		if not environment.isfile(path) then return {} end
+		return http:JSONDecode(environment.readfile(path))
 	end)
 	if ok and type(list) == "table" then return list end
 	return {}
 end
 
 function Configuration.saveList(environment, http, list)
-	pcall(function() environment.writefile("PulseHubMM2_configs.json", http:JSONEncode(list)) end)
+	pcall(function() environment.writefile("PulseHubMM2_configs_" .. environment.accountKey() .. ".json", http:JSONEncode(list)) end)
 end
 
 function Configuration.applyAppearance(environment, window, appearance)
@@ -4052,7 +4050,7 @@ function Configuration._write(environment, serialized)
 		return false
 	end
 
-	local written, failure = environment.pcall(environment.writefile, "PulseHubMM2_config.json", serialized)
+	local written, failure = environment.pcall(environment.writefile, "PulseHubMM2_config_" .. environment.accountKey() .. ".json", serialized)
 
 	if not written then
 		environment.getgenv().__pulseCfgErr = "writefile: " .. environment.tostring(failure)
@@ -6285,6 +6283,25 @@ function OfflineEnvironment.create(host, hostGame)
 	local services = OfflineServices.create(hostGame, request, diagnostics)
 	environment.game = services.game
 	environment.__hostGame = hostGame
+	-- Per-account save key: every Roblox account (UserId) gets its own settings files.
+	local accountKeyCache
+	environment.accountKey = function()
+		if accountKeyCache then return accountKeyCache end
+		local id
+		pcall(function()
+			local players = environment.game:GetService("Players")
+			local player = players.LocalPlayer
+			local waited = 0
+			while not player and waited < 10 do
+				task.wait(0.1)
+				waited += 0.1
+				player = players.LocalPlayer
+			end
+			id = player and player.UserId
+		end)
+		if id and id ~= 0 then accountKeyCache = "u" .. tostring(id) return accountKeyCache end
+		return "u0" -- not cached: try again next time
+	end
 	environment.workspace = services.workspace
 	environment.__offlineMethod = services.method
 	environment.__offlineAddress = OfflineRequests.address
@@ -11426,7 +11443,7 @@ function NovaWindow.initialize(environment, nova, options)
 	nova.U.startSweep()
 
 	local guiName = options.GuiName or "NovaUI"
-	local state = nova.Store.new(options.StateFile or "PulseHub/nova/ui_" .. guiName .. ".json")
+	local state = nova.Store.new(options.StateFile or "PulseHub/nova/ui_" .. guiName .. "_" .. environment.accountKey() .. ".json")
 	window.State = state
 	window.StateDefaults = environment.type(options.StateDefaults) == "table" and options.StateDefaults or nil
 	NovaWindow._mergeDefaults(environment, nova.Services.HttpService, state, options.StateDefaults)
@@ -23280,10 +23297,14 @@ function FarmState.create(context)
 		bagItems = {}, bagAt = 0, coinsStarted = 0, knownRound = false, forcedFull = false, snowSession = 0, snowPresent = false, gingerSession = 0, gingerPresent = false}
 	local environment = context.environment
 	pcall(function()
-		if not environment.isfile or not environment.readfile or not environment.isfile("PulseFarmMM2_config.json") then return end
-		local saved = context.http:JSONDecode(environment.readfile("PulseFarmMM2_config.json"))
+		local path = "PulseFarmMM2_config_" .. environment.accountKey() .. ".json"
+		if not environment.isfile or not environment.readfile then return end
+		if not environment.isfile(path) then path = "PulseFarmMM2_config.json" end
+		if not environment.isfile(path) then return end
+		local saved = context.http:JSONDecode(environment.readfile(path))
 		if type(saved) ~= "table" then return end
 		if type(saved.totalCoins) == "number" then state.total = saved.totalCoins end
+		for _, key in FARM_OPTIONS do if type(saved[key]) == "boolean" then state[key] = saved[key] end end
 	end)
 	return state
 end
@@ -23293,7 +23314,7 @@ function FarmState.save(context, state)
 	pcall(function()
 		local saved = {totalCoins = state.total}
 		for _, key in FARM_OPTIONS do saved[key] = state[key] end
-		context.environment.writefile("PulseFarmMM2_config.json", context.http:JSONEncode(saved))
+		context.environment.writefile("PulseFarmMM2_config_" .. context.environment.accountKey() .. ".json", context.http:JSONEncode(saved))
 	end)
 end
 
@@ -24707,12 +24728,15 @@ function FarmRuntime.Webhook.load(context)
 	local environment = context.environment
 	local settings = {url = "", on = false, every = 10, kick = true}
 	pcall(function()
-		if not environment.isfile or not environment.isfile("PulseHub/mm2_webhook.json") then return end
-		local data = context.http:JSONDecode(environment.readfile("PulseHub/mm2_webhook.json"))
+		local path = "PulseHub/mm2_webhook_" .. environment.accountKey() .. ".json"
+		if not environment.isfile then return end
+		if not environment.isfile(path) then path = "PulseHub/mm2_webhook.json" end
+		if not environment.isfile(path) then return end
+		local data = context.http:JSONDecode(environment.readfile(path))
 		if type(data) ~= "table" then return end
 
 		if type(data.url) == "string" then settings.url = data.url end
-		settings.on = false
+		settings.on = data.on == true
 		settings.every = math.clamp(tonumber(data.every) or 10, 1, 60)
 		settings.kick = data.kick ~= false
 	end)
@@ -24723,7 +24747,7 @@ function FarmRuntime.Webhook.save(state)
 	local environment = state.context.environment
 	pcall(function()
 		if environment.isfolder and environment.makefolder and not environment.isfolder("PulseHub") then environment.makefolder("PulseHub") end
-		environment.writefile("PulseHub/mm2_webhook.json", state.context.http:JSONEncode(state.cfg))
+		environment.writefile("PulseHub/mm2_webhook_" .. environment.accountKey() .. ".json", state.context.http:JSONEncode(state.cfg))
 	end)
 end
 
