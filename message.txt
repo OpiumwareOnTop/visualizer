@@ -48437,7 +48437,7 @@ function PulseApplication.Trolly.horizontal(environment, vector)
 	return horizontal.Unit
 end
 
-function PulseApplication.Trolly.position(state)
+function PulseApplication.Trolly.positionClassic(state)
 	local context = state.context
 	local environment, workspace = context.environment, context.workspace
 	local regular = workspace:FindFirstChild("RegularLobby")
@@ -48473,6 +48473,89 @@ function PulseApplication.Trolly.position(state)
 	local base = environment.Vector3.new(wall.Position.X, floor and floor.Position.Y or origin.Y, wall.Position.Z)
 	local tangent = environment.Vector3.yAxis:Cross(normal)
 	return base + tangent * 7 + normal * 3.6, normal
+end
+
+-- Where Trolly stands. Tries the old layout first, then adapts to lobby changes (e.g. the Christmas update).
+function PulseApplication.Trolly.position(state)
+	local okClassic, classicPosition, classicForward = pcall(PulseApplication.Trolly.positionClassic, state)
+	if okClassic and classicPosition and classicForward then return classicPosition, classicForward end
+
+	local context = state.context
+	local environment, workspace = context.environment, context.workspace
+	local Vector3 = environment.Vector3
+	local params = PulseApplication.Trolly.raycastParams(state)
+
+	local function grounded(point)
+		local hit = workspace:Raycast(point + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), params)
+		return hit ~= nil and hit.Normal.Y > 0.7
+	end
+
+	-- 1) the radio board, wherever the lobby put it now
+	local okBoard, resultPosition, resultForward = pcall(function()
+		local board = workspace:FindFirstChild("RadioBoard", true)
+		local screen = board and (board:FindFirstChild("Screen", true) or (board:IsA("Model") and board.PrimaryPart))
+		if board and board:IsA("BasePart") then screen = board end
+		if not screen or not screen:IsA("BasePart") then return nil end
+		local forward = PulseApplication.Trolly.horizontal(environment, screen.CFrame.LookVector)
+		local right = PulseApplication.Trolly.horizontal(environment, screen.CFrame.RightVector)
+		if not forward or not right then return nil end
+		for _, side in ipairs({-18.2, 18.2, -10, 10, -6, 6}) do
+			local point = screen.Position + right * side - forward * 0.7
+			if grounded(point) then return point, forward end
+		end
+		return nil
+	end)
+	if okBoard and resultPosition then return resultPosition, resultForward end
+
+	-- 2) the lobby spawn area
+	local okSpawn, spawnPosition, spawnForward = pcall(function()
+		local lobby = workspace:FindFirstChild("RegularLobby") or workspace:FindFirstChild("Lobby")
+		if not lobby then
+			for _, child in ipairs(workspace:GetChildren()) do
+				if child:IsA("Model") and string.find(child.Name, "Lobby", 1, true) then lobby = child; break end
+			end
+		end
+		if not lobby then return nil end
+		local sum, count = Vector3.zero, 0
+		for _, part in ipairs(lobby:GetDescendants()) do
+			if part:IsA("SpawnLocation") or (part:IsA("BasePart") and part.Name == "Spawn") then
+				sum, count = sum + part.Position, count + 1
+			end
+		end
+		if count == 0 then return nil end
+		local center = sum / count
+		for _, offset in ipairs({Vector3.new(14, 0, 0), Vector3.new(-14, 0, 0), Vector3.new(0, 0, 14), Vector3.new(0, 0, -14),
+			Vector3.new(24, 0, 0), Vector3.new(-24, 0, 0), Vector3.new(0, 0, 24), Vector3.new(0, 0, -24)}) do
+			local point = center + offset
+			if grounded(point) then
+				return point, PulseApplication.Trolly.horizontal(environment, center - point) or Vector3.new(0, 0, -1)
+			end
+		end
+		return nil
+	end)
+	if okSpawn and spawnPosition then return spawnPosition, spawnForward end
+
+	-- 3) last resort: beside the player's own spot while they stand in the lobby
+	local okPlayer, playerPosition, playerForward = pcall(function()
+		local character = context.player and context.player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not root then return nil end
+		-- only while the player is actually standing inside the lobby model
+		local lobby = workspace:FindFirstChild("RegularLobby") or workspace:FindFirstChild("Lobby")
+		if not lobby then return nil end
+		local cframe, size = lobby:GetBoundingBox()
+		local local_ = cframe:PointToObjectSpace(root.Position)
+		if math.abs(local_.X) > size.X / 2 + 20 or math.abs(local_.Y) > size.Y / 2 + 40 or math.abs(local_.Z) > size.Z / 2 + 20 then return nil end
+		local look = PulseApplication.Trolly.horizontal(environment, root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+		local right = PulseApplication.Trolly.horizontal(environment, root.CFrame.RightVector) or Vector3.new(1, 0, 0)
+		for _, offset in ipairs({right * 9 + look * 4, -right * 9 + look * 4, look * 10, -look * 10}) do
+			local point = root.Position + offset
+			if grounded(point) then return point, PulseApplication.Trolly.horizontal(environment, root.Position - point) or -look end
+		end
+		return nil
+	end)
+	if okPlayer and playerPosition then return playerPosition, playerForward end
+	return nil
 end
 
 function PulseApplication.Trolly.create(state, className, properties, parent)
@@ -49682,7 +49765,7 @@ function PulseApplication.Trolly.statueWeapon(state, lobby, statue)
 end
 
 function PulseApplication.Trolly.statueFindNew(state, lobby)
-	local closest, selected, weapon = 90, nil, nil
+	local closest, selected, weapon = 260, nil, nil
 	for _, candidate in ipairs(lobby:GetDescendants()) do
 		if not candidate:IsA("Model") or not candidate:FindFirstChild("Torso") or candidate:FindFirstChildOfClass("CharacterMesh") then continue end
 		local valid = true
@@ -49718,7 +49801,7 @@ function PulseApplication.Trolly.statueFind(state)
 	end
 	local main = regular:FindFirstChild("MainLobby")
 	local models = main and main:FindFirstChild("Models")
-	if not models then return nil end
+	if not models then return PulseApplication.Trolly.statueFindNew(state, regular) end
 
 	local closest, selected = 90, nil
 	for _, candidate in ipairs(models:GetChildren()) do
@@ -49731,7 +49814,7 @@ function PulseApplication.Trolly.statueFind(state)
 		local distance = (candidate:FindFirstChild("Torso").Position - state.root.Position).Magnitude
 		if distance < closest then closest, selected = distance, candidate end
 	end
-	if not selected then return nil end
+	if not selected then return PulseApplication.Trolly.statueFindNew(state, regular) end
 
 	local weapon
 	local parts = main:FindFirstChild("Parts")
